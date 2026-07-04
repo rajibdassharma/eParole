@@ -1,0 +1,13 @@
+[Unit]
+Description=Daily MySQL backup of eparole at 02:00 IST
+
+[Timer]
+# 02:00 IST (= 20:30 UTC the previous day). Explicit Asia/Kolkata so
+# it's safe regardless of server timezone.
+OnCalendar=*-*-* 02:00:00 Asia/Kolkata
+Persistent=true
+RandomizedDelaySec=5min
+Unit=eparole-backup.service
+
+[Install]
+WantedBy=timers.target

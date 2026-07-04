@@ -1,0 +1,20 @@
+[Unit]
+Description=eParole — daily MySQL backup of eparole
+After=mysql.service
+Requires=mysql.service
+
+[Service]
+Type=oneshot
+User=eparole
+Group=eparole
+WorkingDirectory=/opt/eparole
+ExecStart=/opt/eparole/deploy/backup-db.sh
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/eparole/backups
+
+StandardOutput=journal
+StandardError=journal

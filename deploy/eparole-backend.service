@@ -1,0 +1,33 @@
+[Unit]
+Description=eParole backend — FastAPI (Gunicorn + Uvicorn workers)
+After=network.target mysql.service
+Requires=mysql.service
+
+[Service]
+Type=exec
+User=eparole
+Group=eparole
+WorkingDirectory=/opt/eparole/backend
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/eparole/backend/venv/bin/gunicorn eparole:app \
+    -k uvicorn.workers.UvicornWorker \
+    -w 4 \
+    -b 127.0.0.1:8000 \
+    --access-logfile - \
+    --error-logfile -
+
+Restart=on-failure
+RestartSec=3
+
+# Hardening — backend needs to read .env + uploads and write signed/
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/eparole/backend /opt/eparole/uploads
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+frontend-*/dist/
+frontend-*/dist-ssr/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Environment / secrets — NEVER commit
+**/.env
+**/.env.local
+**/.env.*.local
+**/seed_credentials_*.csv
+**/*_passwords_*.xlsx
+**/*_passwords_*.csv
+
+# eParole runtime data — never commit real applications, docs, or signed PDFs
+backend/uploads/
+backend/signed/
+proddata/
+
+# Backups
+backups/
+*.sql.gz
+*.sql
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
