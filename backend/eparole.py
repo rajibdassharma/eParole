@@ -10,8 +10,10 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from api.routes_applicant import router as applicant_router
 from api.routes_auth import router as auth_router
 from api.routes_health import router as health_router
+from api.routes_public import router as public_router
 from config import settings
 
 logger = logging.getLogger(__name__)
@@ -66,6 +68,8 @@ app.add_middleware(
 
 app.include_router(health_router)
 app.include_router(auth_router)
+app.include_router(public_router)
+app.include_router(applicant_router)
 
 
 if __name__ == "__main__":

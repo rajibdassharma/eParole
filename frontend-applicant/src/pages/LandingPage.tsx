@@ -32,7 +32,9 @@ export function LandingPage() {
           <Link to="/login" className="px-4 py-2 rounded-xl text-sm font-bold" style={{ background: 'var(--ksp-navy)', color: 'var(--ksp-yellow)' }}>
             Applicant Login
           </Link>
-          {/* Phase 1: <Link to="/signup" ...>Sign Up</Link> */}
+          <Link to="/signup" className="px-4 py-2 rounded-xl text-sm font-bold" style={{ background: 'var(--ksp-yellow)', color: 'var(--ksp-navy)' }}>
+            Create Account
+          </Link>
         </div>
       </div>
     </div>

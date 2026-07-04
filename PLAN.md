@@ -1,6 +1,11 @@
 # Implementation Plan — eParole
 
-## Project Status: Not started (0/11 phases)
+## Project Status: 2/11 phases complete
+
+- ✓ Phase 0 — scaffolding (2026-07-04, commit `629e56c`)
+- ✓ Phase 1 — master data + role infra + applicant signup (2026-07-04)
+- ▷ Phase 2 next — prisoner master + application submission
+
 
 Fresh green-field build. All conventions and lessons carried over from
 the CyberFraud Data Entry project — same tech stack, same deploy
@@ -28,17 +33,27 @@ sub-tagged is a foreseen follow-up in the same phase.
 - CLAUDE.md, database.md, .gitignore, .env.example.
 - MyProjectDashboard entry.
 
-### Phase 1 — Master data + role infra
-- Models: `prisons`, `districts`, `police_stations` (seed from KSP
-  data), `users` with the 13 role types.
-- Prison-side user seeding script (auto-generated
-  `<prison_code>_<role>` usernames like CyberFraud).
-- Public login-support endpoints: `/staff/districts/public`,
-  `/staff/prisons/public`, `/staff/users/public?prison_id=X`.
-- Staff login form with District → Prison → User ID dropdown.
-- Applicant signup (mobile OTP + Aadhaar OTP mocked; real gateways
-  wired later).
-- User Management UI (super_admin only) for staff CRUD.
+### Phase 1 — Master data + role infra ✓
+- ✓ Models: `districts`, `prisons`, `police_stations`, updated `users`
+  (13 role types + applicant + super_admin).
+- ✓ Seed script drops-all + reseeds pre-prod:
+  31 real Karnataka districts, 27 prisons (9 Central + 18 District),
+  1 PS per district, 5 prison staff per prison + 5 HQ staff +
+  1 SHO per PS + super_admin. Auto-generated `<code>_<role>` usernames.
+  Credentials written to a timestamped CSV.
+- ✓ Public login-support endpoints:
+  `/api/v1/apply/districts/public`, `/apply/prisons/public`,
+  `/staff/districts/public`, `/staff/prisons/public`,
+  `/staff/police-stations/public`, `/staff/users/public`
+  (with `prison_id` / `ps_id` / `hq=true` scoping).
+- ✓ Staff login form: Scope tabs (Prison / HQ / Police) → cascading
+  District → Prison → User ID dropdown. No free-text usernames.
+- ✓ Applicant signup: two-step OTP flow via the identity facade.
+  Stub mode surfaces `is_stub: true` so the SPA can show a
+  "test mode: OTP = mobile last 4" hint.
+- ✓ Alembic wiring for future prod migrations.
+- **Deferred to a later phase**: User Management UI (super_admin
+  CRUD). Seed script + direct DB access is enough for MVP.
 
 ### Phase 2 — Prisoner master + application submission
 - Prisoners model + CRUD (Case Worker + super_admin only).

@@ -1,8 +1,11 @@
 """Import every model here so Base.metadata knows about all tables.
 
-Never remove entries; use `Base.metadata.create_all` in seed.py to
-create all tables in one go for dev, or Alembic from Phase 1.
+Never remove entries. Alembic autogenerate reads from Base.metadata,
+so a model missing here is a model missing from migrations.
 """
+from models.district import District
+from models.prison import Prison
+from models.police_station import PoliceStation
 from models.user import User
 
-__all__ = ["User"]
+__all__ = ["District", "Prison", "PoliceStation", "User"]
