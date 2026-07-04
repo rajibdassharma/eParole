@@ -25,6 +25,8 @@ async def features():
     return {
         "esign_provider": settings.ESIGN_PROVIDER,
         "identity_verifier": settings.IDENTITY_VERIFIER,
+        "prisoner_registry_provider": settings.PRISONER_REGISTRY_PROVIDER,
         "esign_is_stub": settings.ESIGN_PROVIDER == "stub",
         "identity_is_stub": settings.IDENTITY_VERIFIER == "stub",
+        "prisoner_registry_is_stub": settings.PRISONER_REGISTRY_PROVIDER == "stub",
     }

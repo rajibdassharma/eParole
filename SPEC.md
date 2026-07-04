@@ -129,9 +129,12 @@ inbox view.
 ### 1. Master Data
 - **Prisons**: Central Prison Bengaluru, District Prisons (30+),
   Sub-jails. Seeded once from the KSP prisons directory.
-- **Prisoners**: registration number (unique per prison),
-  personal details, sentence, imprisonment dates, offence
-  summary. Deduplicated on `(prison_id, registration_no)`.
+- **Prisoners**: **NOT owned by eParole** — served through the
+  `PrisonerRegistry` facade backed by NIC's upstream ePrisons
+  system (see §11). Every prisoner-related section of the
+  application form (Personal Details, Case Details, Remission,
+  Punishment, Sentence Calculation) is a read-only projection
+  from ePrisons.
 - **Districts + Police Stations**: for routing police verification.
   Reuse the same `All District CEN_PS.xlsx`-shaped seed as
   CyberFraud (same 44 PSes).
@@ -140,23 +143,79 @@ inbox view.
   `hq_<role>_<n>` for HQ; `<ps_code>_sho` for police.
 
 ### 2. Application Submission
-- **Applicant portal path**: family logs in, picks the prisoner
-  (by prison + registration number, verified against master),
-  fills the application form, uploads supporting documents,
-  submits.
-- **CW desk path**: Case Worker logs in, fills the same form
-  on behalf of a walk-in family, uploads the physical docs
-  (scanned), submits.
-- **Application types**:
-  - Ordinary parole — number of days requested, reason category
-    (family emergency, education, agricultural work, etc.).
-  - Ordinary extension — reference to an active ordinary parole,
-    additional days requested, reason.
-  - Emergency parole — reason (death in family, serious illness,
-    childbirth), max 15 days.
-- **Supporting documents**: applicant ID, prisoner ID, reason
-  proof (death certificate / medical / etc.). All stored as
-  PDF/JPEG on the server filesystem.
+
+**Primary flow — Jailor-driven** (matches NIC's e-Parole shape,
+see screenshots reviewed on 2026-07-04):
+
+  1. Jailor logs in, lands on the **Eligible Prisoners** list —
+     paginated grid of prisoners eligible for parole/farlough/interim
+     bail, scoped to the Jailor's prison. Columns: PID, JID No, Jail,
+     Prisoner Name, Father Name, Gender, Age, Last Parole Date, Action.
+     Populated from `PrisonerRegistry.list_eligible(jail_code=…)`.
+  2. Advance Search across name / JID / PID.
+  3. Jailor clicks Action on a prisoner. If the prisoner has prior
+     applications, a **Previous Applied Applications** modal shows
+     the movement history (Forward By → Forward To → Dated → Feedback
+     → Application Status). Jailor either opens an existing draft or
+     clicks **New Application**.
+  4. New Application opens the form with these sections:
+     - **Personal Details** *(readonly, from ePrisons)*: photo, name,
+       father/husband, mother, spouse, gender/age, religion/caste,
+       location, present + permanent address, district, state, JID
+       No, Jail Name.
+     - **Case Details** *(readonly, from ePrisons)*: one row per case —
+       FIR/Case No, Police Station, Court, Judge, Dated, Act/Section,
+       Sentence, Fine Paid, Fine Amount, Sentence-if-fine-not-paid,
+       Case Group.
+     - **Remission Details** *(readonly)*: one row per remission —
+       Remission No, Date, Earn Date range, Type (Annual Good Conduct
+       Remission / Regular Remission), Rem Days.
+     - **Punishment for jail offence** *(readonly)*: one row per
+       punishment — No, Date, Punishment, Reason, Period, Order No.
+     - **Leave History** *(readonly)*: prior parole records for this
+       prisoner.
+     - **Sentence Calculation** *(readonly, computed)*: Awarded
+       Sentence (Y/M/D), Date of Sentence, Period Undergone (Y/M/D),
+       Remission (Y/M/D), Period Undergone with Remission (Y/M/D).
+     - **Prisoner Leave Application Details** *(editable)*: Apply
+       Date, Leave Type (Parole / Farlough / Interim Bail), Leave Sub
+       Type, Leave Ground (enum: Death of a Family Member / Critical
+       family conditions on accident or death / Delivery of a child by
+       the wife of the convict / Any other emergent circumstances /
+       …), Apply Period (Days or in Dates).
+     - **Application Details** *(editable — family info)*:
+       Applicant's Name, Applicant's Father Name, Gender, Age,
+       Contact Number, Email-ID, Relation with Prisoner, Address,
+       State, District, Police Station.
+     - **Correspondence / Visiting Address** *(editable)*: radio —
+       New Address / Prisoner's Present Address / Prisoner's
+       Permanent Address — with Address, State, District, PS.
+     - **Jail Conduct** *(free text)*.
+     - **Remarks** *(free text)*.
+  5. Save → application enters the workflow at
+     `SUBMITTED → CW_SCRUTINY_PENDING` and is visible to the Case
+     Worker's queue.
+
+**Secondary flow — Applicant portal ("Optional online submission
+alongside Jailor")**: family self-signs on the public portal (§Two
+audiences), looks up the prisoner by PID/JID, fills the same form
+(minus the Jail Conduct + Remarks fields, which the Jailor adds on
+pickup), and submits. The application lands in the Jailor's queue
+as `SUBMITTED_BY_APPLICANT` — Jailor scrutinizes + accepts (or
+rejects with a reason) before the workflow continues. Duplicate
+applications for the same prisoner while any prior is unresolved
+are 409-blocked at submit.
+
+**Application types** (kept for internal state-machine wiring —
+map to Leave Sub Type on the form):
+  - Ordinary parole — `ordinary`
+  - Ordinary extension — `extension` (requires linked ordinary in
+    `RELEASED` state)
+  - Emergency parole — `emergency`, max 15 days
+
+**Supporting documents**: applicant ID, reason proof (death
+certificate / medical certificate / etc.). Stored as PDF/JPEG on
+the server filesystem.
 
 ### 3. Prison-Side Workflow (Steps 2–4)
 - Case Worker: register + scrutinize → forward to Jailor.
@@ -247,6 +306,29 @@ as facades initially, integrated with real gateways later.**
 - The `/sign/verify/{id}` public endpoint works day one against the
   stub provider (returns "verified — stub signature"); once real
   providers land it validates against the CCA root.
+
+### 11. ePrisons integration (facade-first)
+
+Kickoff refinement (2026-07-04, after reviewing NIC's eParole
+screenshots). Same facade pattern as §9 (eSign) and §Two audiences
+(Aadhaar verification).
+
+- Every prisoner-related section on the application form is
+  read-only projection from ePrisons. eParole owns nothing about
+  the prisoner: no photo, no case list, no remission history, no
+  sentence math.
+- `PrisonerRegistry` Protocol has two methods:
+  `list_eligible(jail_code, search, offset, limit) → (page, total)`
+  and `get_full(pid) → PrisonerFull`.
+- MVP wire-up is `StubPrisonerRegistry` with a curated seed (~20
+  test prisoners across Karnataka Central Prisons + a few District
+  Prisons) — enough to demo the eligible list + application form
+  end-to-end without an ePrisons connection.
+- Real integration is Phase 12 (`EPrisonsApiRegistry` over HTTPS,
+  with a local `prisoners` cache table for search performance).
+  Toggled via `EPRL_PRISONER_REGISTRY_PROVIDER`.
+- Stub-source records carry `source='stub'` so post-integration
+  audit can distinguish demo data from real ePrisons pulls.
 
 ### 10. Dashboards & Reports
 - **Applicant dashboard**: my applications, status timeline,

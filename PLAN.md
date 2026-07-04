@@ -1,10 +1,11 @@
 # Implementation Plan — eParole
 
-## Project Status: 2/11 phases complete
+## Project Status: 2.5/11 phases complete
 
 - ✓ Phase 0 — scaffolding (2026-07-04, commit `629e56c`)
-- ✓ Phase 1 — master data + role infra + applicant signup (2026-07-04)
-- ▷ Phase 2 next — prisoner master + application submission
+- ✓ Phase 1 — master data + role infra + applicant signup (2026-07-04, commit `9e392f5`)
+- ✓ Phase 1.5 — ePrisons prisoner-registry facade (2026-07-04, post-NIC-screenshot review)
+- ▷ Phase 2 next — Jailor's Eligible Prisoners list + rich application form matching NIC's shape
 
 
 Fresh green-field build. All conventions and lessons carried over from
@@ -55,15 +56,54 @@ sub-tagged is a foreseen follow-up in the same phase.
 - **Deferred to a later phase**: User Management UI (super_admin
   CRUD). Seed script + direct DB access is enough for MVP.
 
-### Phase 2 — Prisoner master + application submission
-- Prisoners model + CRUD (Case Worker + super_admin only).
-- Prisoner lookup endpoint used by the applicant portal.
-- Application submission (both paths): applicant portal + CW-desk.
-- Document upload (PDF/JPEG, 10 MB max, same photo-upload pattern
-  as CyberFraud).
-- Draft / Submit workflow with `application_events` audit log.
-- Business-rule: one active parole per prisoner (enforced at
-  submit).
+### Phase 1.5 — ePrisons prisoner-registry facade ✓
+Scope refinement after reviewing NIC's e-Parole screenshots on
+2026-07-04. Kickoff had planned to own the prisoner table in
+Phase 2; NIC's design shows prisoners are read-only from ePrisons.
+Same facade pattern as eSign / Aadhaar verification.
+
+- ✓ `services/prisoner_registry.py` — `PrisonerRegistry` Protocol +
+  `PrisonerCore` / `CaseAgainstPrisoner` / `RemissionRecord` /
+  `PunishmentRecord` / `SentenceCalculation` / `PrisonerFull`
+  data classes (shape mirrors NIC's application-form sections).
+- ✓ `StubPrisonerRegistry` with ~20 seed prisoners across Karnataka
+  Central Prisons + a few District Prisons. Multi-case sentences,
+  remission chains, an occasional punishment record.
+- ✓ `EPRL_PRISONER_REGISTRY_PROVIDER=stub` config toggle.
+- ✓ `/api/v1/features` surfaces `prisoner_registry_provider` +
+  `prisoner_registry_is_stub`.
+- ✓ Facade contract test — pagination, jail-code filter, search
+  (name / JID / PID), get_full raises `PrisonerNotFound` on unknown.
+- Phase 12 adds `EPrisonsApiRegistry` over HTTPS + local
+  `prisoners` cache table.
+
+### Phase 2 — Eligible-list + application submission (NEXT)
+Now shaped by the NIC screenshots. Two entry points converge into
+the same `applications` table + `application_events` audit log.
+
+- **Jailor path**: `GET /api/v1/staff/prisoners/eligible` reads
+  through `PrisonerRegistry.list_eligible(jail_code=…)`; frontend-
+  staff renders the grid with Advance Search + Action button.
+  Action → Previous Applied Applications modal → New Application →
+  form with the 10 sections from SPEC.md §2. Save writes
+  `applications` + `application_documents` + initial
+  `application_events` row.
+- **Applicant path**: applicant SPA gains a Prisoner Lookup step
+  (PID + JID No + surname triangulation) that hits
+  `PrisonerRegistry.get_full` through a scoped `/apply/*` route
+  (no jail-code restriction — an applicant can be from any jail
+  their family member is at). Same form, minus Jail Conduct +
+  Remarks. Save → `SUBMITTED_BY_APPLICANT` state, appears in
+  Jailor's queue for scrutiny.
+- **State machine**: introduce enum + guard table; illegal
+  transitions return 409 with the allowed set.
+- **Documents**: PDF/JPEG upload, 10 MB max, stored under
+  `/opt/eparole/uploads/applications/<id>/`.
+- **Business rules**: one active parole per prisoner
+  (409-blocked); extension requires linked ordinary in `RELEASED`.
+- **Signature stub**: `esign.initiate` fires at submit; the
+  workflow layer records the pending-signature ref. Real eSign
+  wires in Phase 8.
 
 ### Phase 3 — Prison-side workflow (Steps 2–4)
 - Case Worker queue: scrutinize + register + forward.

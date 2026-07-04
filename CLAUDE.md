@@ -174,11 +174,16 @@ cd frontend-staff     && npm install && npm run dev   # port 5174
 - `application_events` table. Never `UPDATE` or `DELETE` — all
   "changes" become new event rows.
 
-**Facades (Phase 0)**
+**Facades (Phase 0 + 1.5)**
 - `services/esign.py` — `ESignProvider` protocol; MVP is
   `StubESignProvider`. Real providers land in Phase 12.
 - `services/identity.py` — `IdentityVerifier` protocol; MVP is
   `StubIdentityVerifier`.
+- `services/prisoner_registry.py` — `PrisonerRegistry` protocol;
+  MVP is `StubPrisonerRegistry` backed by
+  `services/_prisoner_seed_data.py`. Prisoners live in the
+  upstream ePrisons system — eParole reads them through this
+  facade, does NOT own the master. Real integration in Phase 12.
 
 **PS-style scoping**
 - Prison staff: own `prison_id` only.
@@ -209,6 +214,7 @@ cd frontend-staff     && npm install && npm run dev   # port 5174
 | `EPRL_DISABLE_DOCS` | Hide /docs + /openapi.json | `false` (set true on prod) |
 | `EPRL_ESIGN_PROVIDER` | eSign facade backend | `stub` |
 | `EPRL_IDENTITY_VERIFIER` | Identity facade backend | `stub` |
+| `EPRL_PRISONER_REGISTRY_PROVIDER` | Prisoner registry facade backend | `stub` |
 
 ---
 
@@ -223,7 +229,8 @@ cd frontend-staff     && npm install && npm run dev   # port 5174
 
 ## Things Claude often gets wrong on this project
 
-- Do NOT integrate real Aadhaar eSign / UIDAI / DSC in Phase 0–11. Facade only. Real integration = Phase 12.
+- Do NOT integrate real Aadhaar eSign / UIDAI / DSC / ePrisons API in Phase 0–11. Facade only. Real integration = Phase 12.
+- Do NOT model prisoner personal / case / remission / punishment / sentence data as eParole tables. That data lives in ePrisons; go through `services/prisoner_registry.py`.
 - Do NOT use raw SQL — SQLAlchemy ORM only.
 - Do NOT use sync DB sessions — all DB access is async (`AsyncSession`).
 - Do NOT `UPDATE` or `DELETE` on `application_events`. Append-only.

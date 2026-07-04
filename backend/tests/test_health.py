@@ -26,5 +26,7 @@ async def test_features_reports_stub_providers():
     body = r.json()
     assert body["esign_provider"] == "stub"
     assert body["identity_verifier"] == "stub"
+    assert body["prisoner_registry_provider"] == "stub"
     assert body["esign_is_stub"] is True
     assert body["identity_is_stub"] is True
+    assert body["prisoner_registry_is_stub"] is True

@@ -385,6 +385,36 @@ zero-migration — existing pre-real records stay valid with their
 `{status: "verified", cert_chain: ...}` once a real provider is
 active.
 
+## Prisoner registry (facade-first)
+
+Added Phase 1.5 (2026-07-04) after NIC screenshot review. Prisoners
+live in the upstream **ePrisons** system — eParole reads them
+through a facade rather than owning the master record.
+
+```python
+# services/prisoner_registry.py
+class PrisonerRegistry(Protocol):
+    async def list_eligible(
+        self, *, jail_code: str | None, search: str | None,
+        offset: int, limit: int,
+    ) -> tuple[list[PrisonerCore], int]: ...
+    async def get_full(self, pid: int) -> PrisonerFull: ...
+
+class StubPrisonerRegistry(PrisonerRegistry):
+    """In-memory backed by services/_prisoner_seed_data.py."""
+
+# Selected via EPRL_PRISONER_REGISTRY_PROVIDER in config.py.
+# Phase 12 adds EPrisonsApiRegistry over HTTPS.
+```
+
+The `PrisonerFull` record composes `PrisonerCore` + `list[Case]` +
+`list[Remission]` + `list[Punishment]` + `SentenceCalculation` —
+one-to-one with the read-only sections of the application form.
+
+Real integration in Phase 12 will introduce a local `prisoners`
+cache table so eligible-list search stays fast against a large
+population (NIC's demo showed 4,956 eligible prisoners state-wide).
+
 ## Aadhaar Verification (facade-first)
 
 Same pattern as eSign — the applicant signup flow uses an

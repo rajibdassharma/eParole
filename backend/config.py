@@ -38,9 +38,13 @@ class Settings(BaseSettings):
     # ── Docs ────────────────────────────────────────────────────────
     DISABLE_DOCS: bool = False
 
-    # ── Facades (Phase 0). Real providers land in Phase 12. ─────────
+    # ── Facades (Phase 0 + 1.5). Real providers land in Phase 12. ───
     ESIGN_PROVIDER: Literal["stub", "aadhaar", "class3_dsc"] = "stub"
     IDENTITY_VERIFIER: Literal["stub", "aadhaar_otp"] = "stub"
+    # Third facade — added Phase 1.5 after NIC screenshot review. The
+    # prisoner master lives in the upstream ePrisons system; eParole
+    # pulls it through this facade rather than owning it.
+    PRISONER_REGISTRY_PROVIDER: Literal["stub", "eprisons_api"] = "stub"
 
     class Config:
         env_prefix = "EPRL_"

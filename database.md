@@ -102,6 +102,30 @@ _(populated as migrations land — Phase 1+)_
 
 ---
 
+## 4a. Prisoner data — NOT eParole-owned
+
+Post-NIC review (2026-07-04): the prisoner master lives in the
+upstream ePrisons system and is served through
+`services/prisoner_registry.py`. eParole does NOT own tables for
+personal details, case history, remission records, punishment
+records, or sentence calculation.
+
+Phase 12 will add a **local `prisoners` cache table** so the
+eligible-list view can search / filter without hitting ePrisons on
+every keystroke. Cache design (subject to refinement when the real
+API contract is known):
+
+  - Populated lazily on `PrisonerRegistry.get_full` hits + a
+    nightly refresh sweep for the eligible-set.
+  - `synced_at` timestamp per row.
+  - Read-only from every workflow code path — writes only from the
+    `EPrisonsApiRegistry` sync helper.
+
+Until Phase 12, the stub keeps all data in memory — no schema
+changes needed.
+
+---
+
 ## 5. Common operations cheat-sheet
 
 ### Add a new child table referencing `applications`
